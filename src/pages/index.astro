@@ -1,17 +1,479 @@
 ---
-
+export const prerender = true;
 ---
-
 <html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CubeSolve Timer</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --accent: #3b82f6;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --border: #334155;
+            --dnf: #f87171;
+        }
+        
+        [data-theme="light"] {
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --accent: #2563eb;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --dnf: #ef4444;
+        }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; transition: background-color 0.3s, color 0.3s, border-color 0.3s; }
+        
+        body {
+            font-family: -apple-system, system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 600px;
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+        }
+        
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 900;
+            letter-spacing: -1px;
+        }
+        
+        .theme-toggle {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: var(--card);
+            border: 2px solid var(--border);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--muted);
+        }
+        
+        .theme-toggle:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: var(--muted);
+            font-size: 0.9rem;
+            margin-top: -20px;
+            margin-bottom: 10px;
+        }
+        
+        .timer-display {
+            background: var(--card);
+            border: 2px solid var(--border);
+            border-radius: 20px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            user-select: none;
+        }
+        
+        .timer-display:active {
+            transform: scale(0.98);
+        }
+        
+        #timer {
+            font-size: 5rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -2px;
+            color: var(--text);
+        }
+        
+        #timer.running {
+            color: var(--accent);
+        }
+        
+        .timer-hint {
+            margin-top: 15px;
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+        
+        .scramble-box {
+            background: var(--card);
+            border: 2px solid var(--border);
+            border-radius: 20px;
+            padding: 30px;
+        }
+        
+        .scramble-label {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--muted);
+            margin-bottom: 15px;
+        }
+        
+        #scramble {
+            font-size: 1.4rem;
+            font-weight: 600;
+            line-height: 1.8;
+            word-spacing: 10px;
+            letter-spacing: 1px;
+            color: var(--text);
+        }
+        
+        .move {
+            display: inline-block;
+            padding: 2px 6px;
+            margin: 2px;
+            background: rgba(59, 130, 246, 0.1);
+            border-radius: 4px;
+        }
+        
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        
+        .controls-row-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        
+        button {
+            padding: 18px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            opacity: 0.9;
+        }
+        
+        .btn-secondary {
+            background: var(--card);
+            color: var(--text);
+            border: 2px solid var(--border);
+        }
+        
+        .btn-secondary:hover {
+            border-color: var(--accent);
+        }
+        
+        .btn-dnf {
+            background: var(--dnf);
+            color: white;
+        }
+        
+        .btn-dnf:hover {
+            opacity: 0.9;
+        }
+        
+        button:active {
+            transform: scale(0.98);
+        }
+        
+        .stats {
+            background: var(--card);
+            border: 2px solid var(--border);
+            border-radius: 20px;
+            padding: 20px;
+            display: flex;
+            justify-content: space-around;
+            text-align: center;
+        }
+        
+        .stat-item {
+            flex: 1;
+        }
+        
+        .stat-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--muted);
+            margin-bottom: 5px;
+        }
+        
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+        
+        @media (max-width: 640px) {
+            h1 { font-size: 2rem; }
+            #timer { font-size: 3.5rem; }
+            #scramble { font-size: 1.1rem; }
+            .timer-hint { font-size: 0.75rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>CubeSolve</h1>
+            <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">
+                <span style="font-size: 20px;">☀️</span>
+            </button>
+        </div>
+        
+        <div class="subtitle">Official WCA-Style Scrambler & Timer</div>
+        
+        <div class="timer-display" onclick="toggleTimer()">
+            <div id="timer">0:00.000</div>
+            <div class="timer-hint" id="hint">Tap here or press SPACE to start</div>
+        </div>
+        
+        <div class="scramble-box">
+            <div class="scramble-label">Scramble Sequence (20 moves)</div>
+            <div id="scramble">Press "New Scramble" to begin</div>
+        </div>
+        
+        <div class="controls">
+            <button class="btn-primary" onclick="generateScramble()">New Scramble</button>
+            <button class="btn-secondary" onclick="resetTimer()">Reset Timer</button>
+        </div>
+        
+        <div class="controls-row-2">
+            <button class="btn-dnf" onclick="markDNF()">DNF</button>
+            <button class="btn-secondary" onclick="clearStats()">Clear Stats</button>
+        </div>
+        
+        <div class="stats">
+            <div class="stat-item">
+                <div class="stat-label">Solves</div>
+                <div class="stat-value" id="solveCount">0</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Best</div>
+                <div class="stat-value" id="bestTime">--</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Average</div>
+                <div class="stat-value" id="avgTime">--</div>
+            </div>
+        </div>
+    </div>
+
+    <script is:inline>
+        // WCA standard moves
+        const MOVES = ['R', 'L', 'U', 'D', 'F', 'B'];
+        const MODIFIERS = ['', "'", '2'];
+        
+        let timerInterval = null;
+        let startTime = 0;
+        let elapsedTime = 0;
+        let isRunning = false;
+        let times = [];
+        
+        // Theme toggle
+        function toggleTheme() {
+            const html = document.documentElement;
+            const currentTheme = html.getAttribute('data-theme');
+            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+            html.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+        }
+        
+        // Load saved theme
+        const savedTheme = localStorage.getItem('theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+        
+        // Generate WCA-standard scramble (20 moves)
+        function generateScramble() {
+            const scramble = [];
+            let lastMove = '';
+            let lastAxis = '';
+            
+            for (let i = 0; i < 20; i++) {
+                let move;
+                let axis;
+                
+                // Avoid same move twice in a row or opposite faces consecutively
+                do {
+                    move = MOVES[Math.floor(Math.random() * MOVES.length)];
+                    axis = getAxis(move);
+                } while (move === lastMove || axis === lastAxis);
+                
+                const modifier = MODIFIERS[Math.floor(Math.random() * MODIFIERS.length)];
+                scramble.push(move + modifier);
+                
+                lastMove = move;
+                lastAxis = axis;
+            }
+            
+            // Display with styled moves
+            const scrambleHTML = scramble.map(m => `<span class="move">${m}</span>`).join(' ');
+            document.getElementById('scramble').innerHTML = scrambleHTML;
+        }
+        
+        function getAxis(move) {
+            if (move === 'R' || move === 'L') return 'RL';
+            if (move === 'U' || move === 'D') return 'UD';
+            if (move === 'F' || move === 'B') return 'FB';
+        }
+        
+        // Timer functions
+        function toggleTimer() {
+            if (isRunning) {
+                stopTimer();
+            } else {
+                resetTimer();
+                startTimer();
+            }
+        }
+        
+        function startTimer() {
+            if (isRunning) return;
+            
+            isRunning = true;
+            startTime = Date.now() - elapsedTime;
+            document.getElementById('timer').classList.add('running');
+            document.getElementById('hint').textContent = 'Tap or SPACE to stop';
+            
+            timerInterval = setInterval(() => {
+                elapsedTime = Date.now() - startTime;
+                updateDisplay();
+            }, 10);
+        }
+        
+        function stopTimer() {
+            if (!isRunning) return;
+            
+            isRunning = false;
+            clearInterval(timerInterval);
+            document.getElementById('timer').classList.remove('running');
+            document.getElementById('hint').textContent = 'Tap or SPACE to start';
+            
+            // Record time
+            if (elapsedTime > 0) {
+                times.push(elapsedTime);
+                updateStats();
+            }
+        }
+        
+        function resetTimer() {
+            stopTimer();
+            elapsedTime = 0;
+            updateDisplay();
+        }
+        
+        function updateDisplay() {
+            const totalMs = elapsedTime;
+            const minutes = Math.floor(totalMs / 60000);
+            const seconds = Math.floor((totalMs % 60000) / 1000);
+            const ms = totalMs % 1000;
+            
+            const display = `${minutes}:${String(seconds).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
+            document.getElementById('timer').textContent = display;
+        }
+        
+        function markDNF() {
+            if (isRunning) {
+                stopTimer();
+            }
+            
+            if (elapsedTime > 0 || times.length > 0) {
+                // Record DNF as a special marker (using -1)
+                times.push(-1);
+                updateStats();
+                
+                // Show DNF in timer briefly
+                const prevText = document.getElementById('timer').textContent;
+                document.getElementById('timer').textContent = 'DNF';
+                document.getElementById('timer').style.color = 'var(--dnf)';
+                
+                setTimeout(() => {
+                    document.getElementById('timer').textContent = prevText;
+                    document.getElementById('timer').style.color = '';
+                    resetTimer();
+                }, 1500);
+            }
+        }
+        
+        function clearStats() {
+            if (confirm('Clear all solve times?')) {
+                times = [];
+                updateStats();
+                resetTimer();
+            }
+        }
+        
+        function updateStats() {
+            const validTimes = times.filter(t => t > 0);
+            const dnfCount = times.filter(t => t === -1).length;
+            
+            // Show solve count with DNF breakdown
+            const solveText = dnfCount > 0 
+                ? `${times.length} <span style="font-size:0.8em;color:var(--dnf);">(${dnfCount} DNF)</span>`
+                : times.length;
+            document.getElementById('solveCount').innerHTML = solveText;
+            
+            if (validTimes.length > 0) {
+                const best = Math.min(...validTimes);
+                const avg = validTimes.reduce((a, b) => a + b, 0) / validTimes.length;
+                
+                document.getElementById('bestTime').textContent = formatTime(best);
+                document.getElementById('avgTime').textContent = formatTime(avg);
+            } else {
+                document.getElementById('bestTime').textContent = '--';
+                document.getElementById('avgTime').textContent = '--';
+            }
+        }
+        
+        function formatTime(ms) {
+            const minutes = Math.floor(ms / 60000);
+            const seconds = Math.floor((ms % 60000) / 1000);
+            const milliseconds = Math.floor((ms % 1000) / 10);
+            
+            if (minutes > 0) {
+                return `${minutes}:${String(seconds).padStart(2, '0')}.${String(milliseconds).padStart(2, '0')}`;
+            }
+            return `${seconds}.${String(milliseconds).padStart(2, '0')}`;
+        }
+        
+        // Spacebar control
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                toggleTimer();
+            }
+        });
+        
+        // Generate initial scramble
+        generateScramble();
+    </script>
+</body>
 </html>
