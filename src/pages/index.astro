@@ -88,6 +88,7 @@ export const prerender = true;
         }
         
         .timer-display {
+            touch-action: manipulation;
             background: var(--card);
             border: 2px solid var(--border);
             border-radius: 20px;
@@ -165,6 +166,7 @@ export const prerender = true;
         }
         
         button {
+            touch-action: manipulation;
             padding: 18px;
             border: none;
             border-radius: 12px;
@@ -262,7 +264,7 @@ export const prerender = true;
         </div>
         
         <div class="controls">
-            <button class="btn-primary" onclick="generateScramble()">New Scramble</button>
+            <button class="btn-primary" onclick="newScramble()">New Scramble</button>
             <button class="btn-secondary" onclick="resetTimer()">Reset Timer</button>
         </div>
         
@@ -298,7 +300,7 @@ export const prerender = true;
             try {
                 const saved = JSON.parse(localStorage.getItem(TIMES_STORAGE_KEY) || '[]');
                 if (!Array.isArray(saved)) return [];
-                return saved.filter(t => typeof t === 'number' && (t > 0 || t === -1));
+                return saved.filter(t => Number.isFinite(t) && (t > 0 || t === -1));
             } catch {
                 return [];
             }
@@ -327,11 +329,12 @@ export const prerender = true;
             const currentTheme = html.getAttribute('data-theme');
             const newTheme = currentTheme === 'light' ? 'dark' : 'light';
             html.setAttribute('data-theme', newTheme);
-            localStorage.setItem('theme', newTheme);
+            try { localStorage.setItem('theme', newTheme); } catch {}
         }
         
         // Load saved theme
-        const savedTheme = localStorage.getItem('theme') || 'dark';
+        let savedTheme = 'dark';
+        try { savedTheme = localStorage.getItem('theme') || 'dark'; } catch {}
         document.documentElement.setAttribute('data-theme', savedTheme);
         
         // Generate WCA-standard scramble (20 moves)
@@ -362,6 +365,11 @@ export const prerender = true;
             document.getElementById('scramble').innerHTML = scrambleHTML;
         }
         
+        function newScramble() {
+            lastSolveConvertible = false;
+            generateScramble();
+        }
+
         function getAxis(move) {
             if (move === 'R' || move === 'L') return 'RL';
             if (move === 'U' || move === 'D') return 'UD';
@@ -480,7 +488,7 @@ export const prerender = true;
             document.getElementById('solveCount').innerHTML = solveText;
             
             if (validTimes.length > 0) {
-                const best = Math.min(...validTimes);
+                const best = validTimes.reduce((a, b) => Math.min(a, b));
                 const avg = validTimes.reduce((a, b) => a + b, 0) / validTimes.length;
                 
                 document.getElementById('bestTime').textContent = formatTime(best);
