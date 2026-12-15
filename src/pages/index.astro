@@ -249,7 +249,7 @@ export const prerender = true;
             </button>
         </div>
         
-        <div class="subtitle">Official WCA-Style Scrambler & Timer</div>
+        <div class="subtitle">WCA-Style Scrambler & Timer</div>
         
         <div class="timer-display" onclick="toggleTimer()">
             <div id="timer">0:00.000</div>
@@ -292,11 +292,34 @@ export const prerender = true;
         const MOVES = ['R', 'L', 'U', 'D', 'F', 'B'];
         const MODIFIERS = ['', "'", '2'];
         
+        const TIMES_STORAGE_KEY = 'cubesolve-times';
+
+        function loadTimes() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(TIMES_STORAGE_KEY) || '[]');
+                if (!Array.isArray(saved)) return [];
+                return saved.filter(t => typeof t === 'number' && (t > 0 || t === -1));
+            } catch {
+                return [];
+            }
+        }
+
+        function saveTimes() {
+            try {
+                localStorage.setItem(TIMES_STORAGE_KEY, JSON.stringify(times));
+            } catch {
+                // Storage unavailable (private mode etc.) - stats just won't persist.
+            }
+        }
+
         let timerInterval = null;
         let startTime = 0;
         let elapsedTime = 0;
         let isRunning = false;
-        let times = [];
+        let times = loadTimes();
+        // True only right after a solve is recorded, so DNF can convert
+        // that solve instead of adding a second entry.
+        let lastSolveConvertible = false;
         
         // Theme toggle
         function toggleTheme() {
@@ -354,42 +377,54 @@ export const prerender = true;
                 startTimer();
             }
         }
-        
+
         function startTimer() {
             if (isRunning) return;
-            
+
             isRunning = true;
-            startTime = Date.now() - elapsedTime;
+            lastSolveConvertible = false;
+            startTime = performance.now() - elapsedTime;
             document.getElementById('timer').classList.add('running');
+            document.getElementById('timer').style.color = '';
             document.getElementById('hint').textContent = 'Tap or SPACE to stop';
-            
+
             timerInterval = setInterval(() => {
-                elapsedTime = Date.now() - startTime;
+                elapsedTime = performance.now() - startTime;
                 updateDisplay();
             }, 10);
         }
-        
-        function stopTimer() {
-            if (!isRunning) return;
-            
+
+        // Stops the clock. With record=false the elapsed time is discarded,
+        // not saved as a solve (reset / clear / DNF paths).
+        function stopTimer(record = true) {
+            if (!isRunning) return false;
+
             isRunning = false;
             clearInterval(timerInterval);
+            elapsedTime = performance.now() - startTime;
             document.getElementById('timer').classList.remove('running');
             document.getElementById('hint').textContent = 'Tap or SPACE to start';
-            
-            // Record time
-            if (elapsedTime > 0) {
+            updateDisplay();
+
+            if (record && elapsedTime > 0) {
                 times.push(elapsedTime);
+                saveTimes();
                 updateStats();
+                lastSolveConvertible = true;
+                generateScramble();
             }
+            return true;
         }
-        
+
         function resetTimer() {
-            stopTimer();
+            stopTimer(false);
             elapsedTime = 0;
+            lastSolveConvertible = false;
+            document.getElementById('timer').style.color = '';
+            document.getElementById('hint').textContent = 'Tap here or press SPACE to start';
             updateDisplay();
         }
-        
+
         function updateDisplay() {
             const totalMs = elapsedTime;
             const minutes = Math.floor(totalMs / 60000);
@@ -402,35 +437,38 @@ export const prerender = true;
         
         function markDNF() {
             if (isRunning) {
-                stopTimer();
-            }
-            
-            if (elapsedTime > 0 || times.length > 0) {
-                // Record DNF as a special marker (using -1)
+                // DNF the solve in progress: discard its time, record one DNF.
+                stopTimer(false);
                 times.push(-1);
-                updateStats();
-                
-                // Show DNF in timer briefly
-                const prevText = document.getElementById('timer').textContent;
-                document.getElementById('timer').textContent = 'DNF';
-                document.getElementById('timer').style.color = 'var(--dnf)';
-                
-                setTimeout(() => {
-                    document.getElementById('timer').textContent = prevText;
-                    document.getElementById('timer').style.color = '';
-                    resetTimer();
-                }, 1500);
+            } else if (lastSolveConvertible && times.length > 0 && times[times.length - 1] > 0) {
+                // DNF the solve that was just recorded: convert it, don't add another.
+                times[times.length - 1] = -1;
+            } else {
+                return;
             }
+
+            lastSolveConvertible = false;
+            elapsedTime = 0;
+            saveTimes();
+            updateStats();
+            generateScramble();
+
+            const timerEl = document.getElementById('timer');
+            timerEl.textContent = 'DNF';
+            timerEl.style.color = 'var(--dnf)';
+            document.getElementById('hint').textContent = 'Tap or SPACE to start';
         }
-        
+
         function clearStats() {
             if (confirm('Clear all solve times?')) {
+                stopTimer(false);
                 times = [];
+                saveTimes();
                 updateStats();
                 resetTimer();
             }
         }
-        
+
         function updateStats() {
             const validTimes = times.filter(t => t > 0);
             const dnfCount = times.filter(t => t === -1).length;
@@ -464,15 +502,24 @@ export const prerender = true;
             return `${seconds}.${String(milliseconds).padStart(2, '0')}`;
         }
         
-        // Spacebar control
+        // Spacebar control. Ignore key-repeat (holding space down) and
+        // keep space from also re-clicking whichever button has focus.
         document.addEventListener('keydown', (e) => {
             if (e.code === 'Space') {
                 e.preventDefault();
+                if (e.repeat) return;
+                if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+                    document.activeElement.blur();
+                }
                 toggleTimer();
             }
         });
-        
-        // Generate initial scramble
+        document.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') e.preventDefault();
+        });
+
+        // Restore saved stats, generate initial scramble
+        updateStats();
         generateScramble();
     </script>
 </body>
