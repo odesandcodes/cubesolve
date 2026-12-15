@@ -426,7 +426,7 @@ export const prerender = true;
         }
 
         function updateDisplay() {
-            const totalMs = elapsedTime;
+            const totalMs = Math.floor(elapsedTime);
             const minutes = Math.floor(totalMs / 60000);
             const seconds = Math.floor((totalMs % 60000) / 1000);
             const ms = totalMs % 1000;
